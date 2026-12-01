@@ -1,0 +1,1128 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Аппаратная виртуализация — интерактивный конспект</title>
+<style>
+:root{
+  --bg:#0a0f1f;
+  --bg2:#0f1730;
+  --card:#141d38;
+  --card2:#1a2547;
+  --line:#25325c;
+  --text:#e8eeff;
+  --muted:#8fa0c9;
+  --accent:#4dd0e1;
+  --accent2:#ffb74d;
+  --green:#5ddb8a;
+  --red:#ff6b6b;
+  --purple:#b388ff;
+  --shadow:0 18px 50px rgba(0,0,0,.45);
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:80px}
+body{
+  margin:0;
+  font-family:"Segoe UI",Roboto,-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;
+  background:
+    radial-gradient(1200px 700px at 12% -10%, rgba(77,208,225,.16), transparent 60%),
+    radial-gradient(1000px 700px at 100% 0%, rgba(179,136,255,.14), transparent 55%),
+    radial-gradient(900px 600px at 50% 120%, rgba(255,183,77,.09), transparent 60%),
+    var(--bg);
+  color:var(--text);
+  line-height:1.65;
+  overflow-x:hidden;
+}
+/* ---------- progress ---------- */
+#progress{
+  position:fixed;top:0;left:0;height:3px;width:0%;
+  background:linear-gradient(90deg,var(--accent),var(--purple),var(--accent2));
+  z-index:999;transition:width .1s linear;
+  box-shadow:0 0 14px rgba(77,208,225,.7);
+}
+/* ---------- nav ---------- */
+nav{
+  position:sticky;top:0;z-index:900;
+  backdrop-filter:blur(14px);
+  background:rgba(10,15,31,.72);
+  border-bottom:1px solid var(--line);
+}
+.nav-inner{
+  max-width:1150px;margin:0 auto;padding:12px 22px;
+  display:flex;align-items:center;gap:18px;
+}
+.brand{font-weight:800;letter-spacing:-.02em;white-space:nowrap;font-size:.95rem}
+.brand span{color:var(--accent)}
+.nav-links{
+  display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;
+  flex:1;
+}
+.nav-links::-webkit-scrollbar{display:none}
+.nav-links a{
+  color:var(--muted);text-decoration:none;font-size:.82rem;
+  padding:6px 11px;border-radius:999px;white-space:nowrap;
+  transition:.2s;border:1px solid transparent;
+}
+.nav-links a:hover{color:var(--text);background:rgba(77,208,225,.1);border-color:rgba(77,208,225,.3)}
+/* ---------- layout ---------- */
+.wrap{max-width:1150px;margin:0 auto;padding:0 22px}
+section{padding:76px 0}
+.sec-head{margin-bottom:34px}
+.kicker{
+  display:inline-flex;align-items:center;gap:8px;
+  font-size:.72rem;letter-spacing:.16em;text-transform:uppercase;
+  color:var(--accent);font-weight:700;margin-bottom:10px;
+}
+.kicker::before{content:"";width:26px;height:2px;background:var(--accent);border-radius:2px}
+h2{font-size:clamp(1.6rem,3.4vw,2.4rem);margin:0 0 10px;letter-spacing:-.02em;font-weight:800}
+.lead{color:var(--muted);max-width:760px;margin:0;font-size:1.02rem}
+h3{font-size:1.15rem;margin:0 0 8px;letter-spacing:-.01em}
+p{margin:0 0 12px}
+.muted{color:var(--muted)}
+.small{font-size:.85rem}
+/* ---------- hero ---------- */
+.hero{
+  padding:70px 0 40px;
+  display:grid;grid-template-columns:1.15fr .85fr;gap:50px;align-items:center;
+}
+.hero h1{
+  font-size:clamp(2rem,5vw,3.4rem);line-height:1.08;margin:0 0 18px;
+  letter-spacing:-.03em;font-weight:800;
+  background:linear-gradient(120deg,#fff 20%,var(--accent) 55%,var(--purple) 90%);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+}
+.hero p{color:var(--muted);font-size:1.06rem;max-width:520px}
+.tags{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px}
+.tag{
+  font-size:.76rem;padding:6px 12px;border-radius:999px;
+  background:rgba(77,208,225,.1);border:1px solid rgba(77,208,225,.28);
+  color:#b7ecf5;font-weight:600;
+}
+.hero-art{position:relative}
+.hero-art svg{width:100%;height:auto;filter:drop-shadow(0 20px 40px rgba(0,0,0,.5))}
+/* ---------- cards ---------- */
+.card{
+  background:linear-gradient(160deg,var(--card),var(--card2));
+  border:1px solid var(--line);
+  border-radius:18px;
+  padding:24px;
+  box-shadow:var(--shadow);
+}
+.grid{display:grid;gap:20px}
+.g3{grid-template-columns:repeat(3,1fr)}
+.g2{grid-template-columns:repeat(2,1fr)}
+/* ---------- reveal ---------- */
+.reveal{opacity:0;transform:translateY(24px);transition:opacity .7s ease,transform .7s cubic-bezier(.2,.8,.2,1)}
+.reveal.visible{opacity:1;transform:none}
+/* ---------- apparatus cards ---------- */
+.app-card{
+  cursor:pointer;transition:.3s;position:relative;overflow:hidden;
+}
+.app-card::after{
+  content:"";position:absolute;inset:0;border-radius:18px;
+  border:1px solid transparent;transition:.3s;pointer-events:none;
+}
+.app-card.hl{
+  transform:translateY(-4px);
+  border-color:var(--accent);
+  box-shadow:0 0 0 1px var(--accent),0 22px 50px rgba(77,208,225,.22);
+}
+.app-card.hl::after{border-color:rgba(77,208,225,.5)}
+.app-card .badge{
+  display:inline-block;font-size:.72rem;font-weight:800;letter-spacing:.08em;
+  padding:4px 10px;border-radius:8px;margin-bottom:12px;
+  background:rgba(77,208,225,.16);color:var(--accent);
+}
+.app-card.hl .badge{background:var(--accent);color:#04202a}
+.mini-svg{width:100%;height:auto;margin-bottom:14px;border-radius:12px;background:rgba(0,0,0,.22)}
+/* ---------- tabs ---------- */
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:22px}
+.tab{
+  padding:9px 18px;border-radius:999px;cursor:pointer;
+  border:1px solid var(--line);background:transparent;color:var(--muted);
+  font-size:.86rem;font-weight:600;transition:.25s;font-family:inherit;
+}
+.tab:hover{color:var(--text);border-color:rgba(77,208,225,.45)}
+.tab.active{
+  background:linear-gradient(120deg,var(--accent),#3aa8c9);
+  color:#031a22;border-color:transparent;
+  box-shadow:0 8px 24px rgba(77,208,225,.3);
+}
+.panel{display:none;animation:fade .45s ease}
+.panel.active{display:block}
+@keyframes fade{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+/* ---------- hypervisor layers ---------- */
+.layer{
+  display:flex;align-items:center;justify-content:center;
+  border-radius:10px;font-size:.82rem;font-weight:700;
+  padding:14px 10px;margin-bottom:8px;text-align:center;
+  border:1px solid var(--line);
+}
+.l-app{background:rgba(93,219,138,.14);color:#a9f0c4;border-color:rgba(93,219,138,.35)}
+.l-guest{background:rgba(77,208,225,.14);color:#a8eaf3;border-color:rgba(77,208,225,.35)}
+.l-hyper{background:linear-gradient(120deg,rgba(179,136,255,.32),rgba(179,136,255,.16));color:#dcc9ff;border-color:rgba(179,136,255,.55);box-shadow:0 0 22px rgba(179,136,255,.18)}
+.l-host{background:rgba(255,183,77,.13);color:#ffd89b;border-color:rgba(255,183,77,.35)}
+.l-hw{background:rgba(255,255,255,.06);color:#c9d4ee}
+.layer-note{
+  font-size:.78rem;color:var(--muted);text-align:center;margin-top:14px;
+  border-top:1px dashed var(--line);padding-top:12px;
+}
+/* ---------- overcommit ---------- */
+.oc-panel{
+  display:grid;grid-template-columns:1.25fr .75fr;gap:26px;align-items:start;
+}
+.slider-wrap{margin:8px 0 18px}
+input[type=range]{
+  -webkit-appearance:none;width:100%;height:6px;border-radius:6px;
+  background:linear-gradient(90deg,var(--green) 0%,var(--green) var(--fill,50%),#2a3559 var(--fill,50%),#2a3559 100%);
+  outline:none;cursor:pointer;
+}
+input[type=range]::-webkit-slider-thumb{
+  -webkit-appearance:none;width:22px;height:22px;border-radius:50%;
+  background:#fff;border:4px solid var(--accent);cursor:pointer;
+  box-shadow:0 0 16px rgba(77,208,225,.7);transition:.2s;
+}
+input[type=range]::-webkit-slider-thumb:hover{transform:scale(1.12)}
+input[type=range]::-moz-range-thumb{
+  width:22px;height:22px;border-radius:50%;background:#fff;
+  border:4px solid var(--accent);cursor:pointer;
+}
+.core-lanes{display:grid;grid-template-columns:repeat(8,1fr);gap:8px;margin-top:14px}
+.lane{
+  min-height:86px;border-radius:10px;border:1px dashed var(--line);
+  background:rgba(0,0,0,.2);padding:6px 4px;
+  display:flex;flex-direction:column;gap:4px;align-items:center;
+}
+.lane-label{font-size:.62rem;color:var(--muted);letter-spacing:.06em;margin-top:auto;padding-top:4px}
+.vcpu{
+  width:100%;height:16px;border-radius:5px;
+  background:linear-gradient(120deg,var(--green),#3fbf76);
+  animation:pop .35s cubic-bezier(.2,1.4,.4,1);
+}
+.vcpu.wait{background:linear-gradient(120deg,var(--accent2),#ff8f3c)}
+.vcpu.heavy{background:linear-gradient(120deg,var(--red),#c0392b)}
+@keyframes pop{from{transform:scaleY(.1);opacity:0}to{transform:scaleY(1);opacity:1}}
+.stat-row{display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid rgba(37,50,92,.7);font-size:.9rem}
+.stat-row:last-child{border-bottom:none}
+.stat-row b{font-variant-numeric:tabular-nums}
+.status-pill{
+  display:inline-block;padding:3px 12px;border-radius:999px;
+  font-size:.76rem;font-weight:800;letter-spacing:.04em;
+}
+.p-ok{background:rgba(93,219,138,.18);color:var(--green)}
+.p-mid{background:rgba(255,183,77,.18);color:var(--accent2)}
+.p-bad{background:rgba(255,107,107,.18);color:var(--red)}
+/* ---------- benchmark ---------- */
+.bar-row{display:grid;grid-template-columns:190px 1fr 90px;gap:14px;align-items:center;margin-bottom:14px}
+.bar-label{font-size:.85rem;color:var(--muted);text-align:right}
+.bar-track{height:26px;background:rgba(0,0,0,.32);border-radius:8px;overflow:hidden;position:relative}
+.bar-fill{
+  height:100%;width:0;border-radius:8px;
+  transition:width 1.3s cubic-bezier(.2,.8,.2,1);
+  position:relative;
+}
+.bar-fill.b-host{background:linear-gradient(90deg,#3aa8c9,var(--accent))}
+.bar-fill.b-vm{background:linear-gradient(90deg,#8a6bd6,var(--purple))}
+.bar-fill.b-ct{background:linear-gradient(90deg,#2f9e5c,var(--green))}
+.in .bar-fill{width:var(--w)}
+.bar-val{font-size:.88rem;font-weight:800;font-variant-numeric:tabular-nums}
+.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:.8rem;color:var(--muted);margin-top:16px}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px;vertical-align:middle}
+/* ---------- code ---------- */
+.code-box{
+  position:relative;background:#070c18;border:1px solid var(--line);
+  border-radius:12px;padding:16px 16px 16px 18px;margin:12px 0;
+  font-family:"Cascadia Code","Fira Code",Consolas,monospace;
+  font-size:.85rem;color:#9fe8f5;overflow-x:auto;
+  border-left:3px solid var(--accent);
+}
+.code-box .cmt{color:#5d6b8f}
+.copy-btn{
+  position:absolute;top:10px;right:10px;
+  background:rgba(77,208,225,.14);border:1px solid rgba(77,208,225,.35);
+  color:var(--accent);border-radius:8px;padding:4px 10px;
+  font-size:.7rem;font-weight:700;cursor:pointer;transition:.2s;font-family:inherit;
+}
+.copy-btn:hover{background:var(--accent);color:#031a22}
+.copy-btn.done{background:var(--green);border-color:var(--green);color:#04240f}
+/* ---------- accordion ---------- */
+.acc{border:1px solid var(--line);border-radius:14px;overflow:hidden;margin-bottom:10px;background:rgba(20,29,56,.6)}
+.acc-head{
+  padding:16px 20px;cursor:pointer;display:flex;justify-content:space-between;
+  align-items:center;gap:14px;font-weight:700;font-size:.94rem;transition:.2s;
+}
+.acc-head:hover{background:rgba(77,208,225,.06)}
+.acc-head .num{
+  display:inline-flex;width:24px;height:24px;border-radius:7px;flex:0 0 auto;
+  background:rgba(179,136,255,.2);color:var(--purple);
+  align-items:center;justify-content:center;font-size:.74rem;font-weight:800;
+}
+.acc-head .arw{transition:.3s;color:var(--muted);flex:0 0 auto}
+.acc.open .arw{transform:rotate(180deg);color:var(--accent)}
+.acc-body{max-height:0;overflow:hidden;transition:max-height .45s cubic-bezier(.2,.8,.2,1)}
+.acc-body-inner{padding:0 20px 18px;color:var(--muted);font-size:.92rem}
+/* ---------- compare table ---------- */
+.compare{width:100%;border-collapse:collapse;font-size:.88rem}
+.compare th,.compare td{padding:12px 14px;text-align:left;border-bottom:1px solid rgba(37,50,92,.8)}
+.compare th{color:var(--accent);font-size:.76rem;text-transform:uppercase;letter-spacing:.1em}
+.compare td:first-child{color:var(--muted);font-weight:600}
+/* ---------- footer ---------- */
+footer{
+  border-top:1px solid var(--line);padding:34px 0;text-align:center;
+  color:var(--muted);font-size:.85rem;
+}
+/* ---------- responsive ---------- */
+@media(max-width:900px){
+  .hero{grid-template-columns:1fr;gap:34px}
+  .g3,.g2{grid-template-columns:1fr}
+  .oc-panel{grid-template-columns:1fr}
+  .bar-row{grid-template-columns:120px 1fr 70px;gap:10px}
+  .bar-label{font-size:.78rem}
+  section{padding:54px 0}
+}
+@media(max-width:620px){
+  .core-lanes{grid-template-columns:repeat(4,1fr)}
+  .bar-row{grid-template-columns:1fr;gap:6px}
+  .bar-label{text-align:left}
+}
+</style>
+</head>
+<body>
+
+<div id="progress"></div>
+
+<nav>
+  <div class="nav-inner">
+    <div class="brand">HW<span>·</span>Virtualization</div>
+    <div class="nav-links">
+      <a href="#support">Поддержка</a>
+      <a href="#hypervisors">Гипервизоры</a>
+      <a href="#resources">Ресурсы</a>
+      <a href="#overcommit">Overcommit</a>
+      <a href="#compare">ВМ vs контейнер</a>
+      <a href="#practice">Практика</a>
+    </div>
+  </div>
+</nav>
+
+<!-- ================= HERO ================= -->
+<div class="wrap">
+  <div class="hero">
+    <div class="reveal">
+      <div class="kicker">Архитектура аппаратных средств</div>
+      <h1>Аппаратная виртуализация</h1>
+      <p>Как процессор, гипервизор и вложенные таблицы страниц превращают один физический сервер в десять изолированных компьютеров — и чем за это приходится платить.</p>
+      <div class="tags">
+        <span class="tag">VT-x / AMD-V</span>
+        <span class="tag">EPT / NPT</span>
+        <span class="tag">IOMMU</span>
+        <span class="tag">Type 1 &amp; Type 2</span>
+        <span class="tag">Overcommit</span>
+        <span class="tag">virtio</span>
+      </div>
+    </div>
+    <div class="hero-art reveal">
+      <svg viewBox="0 0 420 340" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="gChip" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#1b2a52"/><stop offset="1" stop-color="#101a36"/>
+          </linearGradient>
+          <linearGradient id="gAcc" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0" stop-color="#4dd0e1"/><stop offset="1" stop-color="#b388ff"/>
+          </linearGradient>
+        </defs>
+        <!-- pins -->
+        <g stroke="#2c3f70" stroke-width="4" stroke-linecap="round">
+          <line x1="130" y1="70" x2="130" y2="50"/><line x1="170" y1="70" x2="170" y2="50"/>
+          <line x1="210" y1="70" x2="210" y2="50"/><line x1="250" y1="70" x2="250" y2="50"/>
+          <line x1="130" y1="290" x2="130" y2="310"/><line x1="170" y1="290" x2="170" y2="310"/>
+          <line x1="210" y1="290" x2="210" y2="310"/><line x1="250" y1="290" x2="250" y2="310"/>
+          <line x1="90" y1="110" x2="70" y2="110"/><line x1="90" y1="150" x2="70" y2="150"/>
+          <line x1="90" y1="190" x2="70" y2="190"/><line x1="90" y1="230" x2="70" y2="230"/>
+          <line x1="330" y1="110" x2="350" y2="110"/><line x1="330" y1="150" x2="350" y2="150"/>
+          <line x1="330" y1="190" x2="350" y2="190"/><line x1="330" y1="230" x2="350" y2="230"/>
+        </g>
+        <!-- chip body -->
+        <rect x="90" y="70" width="240" height="220" rx="20" fill="url(#gChip)" stroke="#3a4f86" stroke-width="2"/>
+        <rect x="106" y="86" width="208" height="188" rx="14" fill="none" stroke="#25325c" stroke-width="1.5" stroke-dasharray="4 5"/>
+        <!-- VM boxes -->
+        <g>
+          <rect x="120" y="100" width="86" height="60" rx="9" fill="rgba(77,208,225,.16)" stroke="#4dd0e1" stroke-width="1.6">
+            <animate attributeName="opacity" values="1;.45;1" dur="3.2s" repeatCount="indefinite"/>
+          </rect>
+          <text x="163" y="135" text-anchor="middle" fill="#9fe8f5" font-size="12" font-weight="700" font-family="sans-serif">VM 1</text>
+
+          <rect x="214" y="100" width="86" height="60" rx="9" fill="rgba(179,136,255,.16)" stroke="#b388ff" stroke-width="1.6">
+            <animate attributeName="opacity" values=".45;1;.45" dur="3.2s" repeatCount="indefinite"/>
+          </rect>
+          <text x="257" y="135" text-anchor="middle" fill="#dcc9ff" font-size="12" font-weight="700" font-family="sans-serif">VM 2</text>
+
+          <rect x="120" y="170" width="180" height="42" rx="9" fill="rgba(255,183,77,.13)" stroke="#ffb74d" stroke-width="1.5"/>
+          <text x="210" y="196" text-anchor="middle" fill="#ffd89b" font-size="11.5" font-weight="700" font-family="sans-serif">ГИПЕРВИЗОР</text>
+
+          <rect x="120" y="222" width="180" height="38" rx="9" fill="rgba(255,255,255,.05)" stroke="#3a4f86" stroke-width="1.4"/>
+          <text x="210" y="246" text-anchor="middle" fill="#c9d4ee" font-size="11.5" font-weight="700" font-family="sans-serif">CPU · RAM · I/O</text>
+        </g>
+        <!-- label -->
+        <text x="210" y="30" text-anchor="middle" fill="#8fa0c9" font-size="11" font-family="sans-serif" letter-spacing="2">ФИЗИЧЕСКИЙ СЕРВЕР</text>
+      </svg>
+    </div>
+  </div>
+</div>
+
+<!-- ================= 1. SUPPORT ================= -->
+<section id="support">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="kicker">01 · Основа</div>
+      <h2>Аппаратная поддержка виртуализации</h2>
+      <p class="lead">Три столпа, на которых держится производительность, близкая к «голому металлу». Нажмите на карточку, чтобы подсветить её.</p>
+    </div>
+
+    <div class="grid g3">
+      <div class="card app-card reveal" data-hl="c1">
+        <div class="badge">VT-x / AMD-V</div>
+        <svg class="mini-svg" viewBox="0 0 260 130">
+          <rect x="12" y="12" width="236" height="46" rx="8" fill="rgba(179,136,255,.16)" stroke="#b388ff" stroke-width="1.4"/>
+          <text x="130" y="40" text-anchor="middle" fill="#dcc9ff" font-size="11" font-weight="700" font-family="sans-serif">ROOT MODE · гипервизор</text>
+          <rect x="12" y="72" width="236" height="46" rx="8" fill="rgba(77,208,225,.14)" stroke="#4dd0e1" stroke-width="1.4"/>
+          <text x="130" y="100" text-anchor="middle" fill="#9fe8f5" font-size="11" font-weight="700" font-family="sans-serif">NON-ROOT MODE · гость</text>
+          <path d="M222 60 L222 70" stroke="#ffb74d" stroke-width="2" marker-end="url(#a1)"/>
+          <path d="M38 70 L38 60" stroke="#5ddb8a" stroke-width="2"/>
+          <defs><marker id="a1" markerWidth="6" markerHeight="6" refX="3" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 z" fill="#ffb74d"/></marker></defs>
+          <text x="236" y="66" text-anchor="end" fill="#ffb74d" font-size="8.5" font-family="sans-serif">VM exit</text>
+          <text x="46" y="66" fill="#5ddb8a" font-size="8.5" font-family="sans-serif">VM entry</text>
+        </svg>
+        <h3>Режимы процессора</h3>
+        <p class="muted small" style="margin:0">Intel VT-x и AMD-V вводят привилегированный root-режим для гипервизора и гостевой non-root-режим. Привилегированные операции гостя вызывают VM exit — управляемый переход в гипервизор.</p>
+      </div>
+
+      <div class="card app-card reveal" data-hl="c2">
+        <div class="badge">EPT / NPT</div>
+        <svg class="mini-svg" viewBox="0 0 260 130">
+          <rect x="10" y="44" width="70" height="42" rx="8" fill="rgba(77,208,225,.14)" stroke="#4dd0e1" stroke-width="1.4"/>
+          <text x="45" y="62" text-anchor="middle" fill="#9fe8f5" font-size="9.5" font-weight="700" font-family="sans-serif">GVA</text>
+          <text x="45" y="76" text-anchor="middle" fill="#6d8ab5" font-size="8" font-family="sans-serif">гость</text>
+          <rect x="95" y="44" width="70" height="42" rx="8" fill="rgba(255,183,77,.14)" stroke="#ffb74d" stroke-width="1.4"/>
+          <text x="130" y="62" text-anchor="middle" fill="#ffd89b" font-size="9.5" font-weight="700" font-family="sans-serif">GPA</text>
+          <text x="130" y="76" text-anchor="middle" fill="#b08b52" font-size="8" font-family="sans-serif">гость</text>
+          <rect x="180" y="44" width="70" height="42" rx="8" fill="rgba(93,219,138,.14)" stroke="#5ddb8a" stroke-width="1.4"/>
+          <text x="215" y="62" text-anchor="middle" fill="#a9f0c4" font-size="9.5" font-weight="700" font-family="sans-serif">HPA</text>
+          <text x="215" y="76" text-anchor="middle" fill="#4f9c6d" font-size="8" font-family="sans-serif">хост</text>
+          <path d="M82 65 L93 65" stroke="#8fa0c9" stroke-width="1.6"/>
+          <path d="M167 65 L178 65" stroke="#8fa0c9" stroke-width="1.6"/>
+          <text x="130" y="108" text-anchor="middle" fill="#8fa0c9" font-size="8.5" font-family="sans-serif">две ступени трансляции — аппаратно</text>
+        </svg>
+        <h3>Вложенные таблицы страниц</h3>
+        <p class="muted small" style="margin:0">EPT (Intel) и NPT (AMD) транслируют гостевой физический адрес в физический адрес хоста на уровне кремния — без «теневых» таблиц страниц, которые гипервизор поддерживал бы программно.</p>
+      </div>
+
+      <div class="card app-card reveal" data-hl="c3">
+        <div class="badge">IOMMU</div>
+        <svg class="mini-svg" viewBox="0 0 260 130">
+          <rect x="12" y="46" width="58" height="38" rx="8" fill="rgba(255,183,77,.14)" stroke="#ffb74d" stroke-width="1.4"/>
+          <text x="41" y="69" text-anchor="middle" fill="#ffd89b" font-size="9" font-weight="700" font-family="sans-serif">PCIe</text>
+          <rect x="92" y="38" width="76" height="54" rx="9" fill="rgba(179,136,255,.2)" stroke="#b388ff" stroke-width="1.6"/>
+          <text x="130" y="62" text-anchor="middle" fill="#dcc9ff" font-size="9.5" font-weight="700" font-family="sans-serif">IOMMU</text>
+          <text x="130" y="76" text-anchor="middle" fill="#8f7ac0" font-size="7.5" font-family="sans-serif">VT-d / AMD-Vi</text>
+          <rect x="190" y="46" width="58" height="38" rx="8" fill="rgba(93,219,138,.14)" stroke="#5ddb8a" stroke-width="1.4"/>
+          <text x="219" y="69" text-anchor="middle" fill="#a9f0c4" font-size="9" font-weight="700" font-family="sans-serif">RAM</text>
+          <path d="M72 65 L90 65" stroke="#8fa0c9" stroke-width="1.6"/>
+          <path d="M170 65 L188 65" stroke="#8fa0c9" stroke-width="1.6"/>
+          <text x="130" y="112" text-anchor="middle" fill="#8fa0c9" font-size="8.5" font-family="sans-serif">контроль DMA-доступа</text>
+        </svg>
+        <h3>Изоляция устройств</h3>
+        <p class="muted small" style="margin:0">Intel VT-d и AMD-Vi не дают устройству, проброшенному в одну ВМ (PCI passthrough), писать в память другой ВМ или гипервизора. Без IOMMU прямой проброс устройств был бы небезопасен.</p>
+      </div>
+    </div>
+
+    <div class="card reveal" style="margin-top:20px;border-left:3px solid var(--purple)">
+      <p class="muted small" style="margin:0"><b style="color:var(--text)">Итог раздела:</b> аппаратная поддержка сводится к трём вещам — (1) режим гипервизора и гостевой режим, (2) аппаратная вложенная трансляция памяти, (3) IOMMU для безопасного прямого доступа устройств. Всё остальное — надстройка над этими механизмами.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 2. HYPERVISORS ================= -->
+<section id="hypervisors">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="kicker">02 · Архитектура</div>
+      <h2>Гипервизоры типа 1 и типа 2</h2>
+      <p class="lead">Различие не просто в «месте установки»: тип 1 контролирует аппаратуру напрямую, тип 2 зависит от планировщика и подсистемы ввода-вывода хост-ОС.</p>
+    </div>
+
+    <div class="tabs reveal">
+      <button class="tab active" data-tab="t1">Тип 1 — bare-metal</button>
+      <button class="tab" data-tab="t2">Тип 2 — hosted</button>
+    </div>
+
+    <div class="panel active" id="t1">
+      <div class="grid g2">
+        <div class="card">
+          <div class="layer l-app">Приложения гостей</div>
+          <div class="layer l-guest">Гостевая ОС · собственное ядро</div>
+          <div class="layer l-hyper">Гипервизор — ESXi · Hyper-V · Xen · KVM</div>
+          <div class="layer l-hw">Аппаратное обеспечение</div>
+          <div class="layer-note">Гипервизор сам содержит драйверы устройств. Минимальные накладные расходы, прямой доступ к железу.</div>
+        </div>
+        <div class="card">
+          <h3 style="color:var(--accent)">Ключевые свойства</h3>
+          <p class="muted small">Гипервизор устанавливается непосредственно на железо, без промежуточной «хост-ОС». Это обеспечивает минимальные накладные расходы и предсказуемое планирование — именно поэтому тип 1 доминирует в облаках и дата-центрах.</p>
+          <p class="muted small" style="margin:0"><b style="color:var(--text)">Цена:</b> гипервизор должен содержать все драйверы устройств, а его обновление — это обновление всей платформы.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel" id="t2">
+      <div class="grid g2">
+        <div class="card">
+          <div class="layer l-app">Приложения гостей</div>
+          <div class="layer l-guest">Гостевая ОС</div>
+          <div class="layer l-hyper">Гипервизор как приложение — VirtualBox · VMware Workstation</div>
+          <div class="layer l-host">Хост-ОС</div>
+          <div class="layer l-hw">Аппаратное обеспечение</div>
+          <div class="layer-note">Каждый запрос ввода-вывода гостя проходит через хост-ОС — дополнительные задержки и «шум».</div>
+        </div>
+        <div class="card">
+          <h3 style="color:var(--accent2)">Ключевые свойства</h3>
+          <p class="muted small">Гипервизор — обычное приложение внутри хост-ОС. Проще в установке и настройке, удобен для настольных сценариев разработки и тестирования.</p>
+          <p class="muted small" style="margin:0"><b style="color:var(--text)">Цена:</b> производительность и задержки зависят от планировщика и подсистемы ввода-вывода хост-ОС, что вносит дополнительный шум и непредсказуемость.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 3. RESOURCES ================= -->
+<section id="resources">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="kicker">03 · Ресурсы</div>
+      <h2>Виртуальные CPU, память, диск и сеть</h2>
+      <p class="lead">Аппаратная виртуализация не создаёт «настоящих» процессоров или дисков — она создаёт иллюзию, за которой стоит конкретный механизм.</p>
+    </div>
+
+    <div class="tabs reveal">
+      <button class="tab active" data-tab="r1">vCPU</button>
+      <button class="tab" data-tab="r2">Память</button>
+      <button class="tab" data-tab="r3">Диск</button>
+      <button class="tab" data-tab="r4">Сеть</button>
+    </div>
+
+    <div class="panel active" id="r1">
+      <div class="grid g2">
+        <div class="card">
+          <svg viewBox="0 0 400 200" style="width:100%;height:auto">
+            <text x="20" y="24" fill="#8fa0c9" font-size="11" font-family="sans-serif">ГОСТЕВАЯ ОС видит 6 vCPU</text>
+            <g>
+              <rect x="20" y="36" width="46" height="34" rx="7" fill="rgba(77,208,225,.16)" stroke="#4dd0e1" stroke-width="1.4"/>
+              <rect x="74" y="36" width="46" height="34" rx="7" fill="rgba(77,208,225,.16)" stroke="#4dd0e1" stroke-width="1.4"/>
+              <rect x="128" y="36" width="46" height="34" rx="7" fill="rgba(77,208,225,.16)" stroke="#4dd0e1" stroke-width="1.4"/>
+              <rect x="182" y="36" width="46" height="34" rx="7" fill="rgba(77,208,225,.16)" stroke="#4dd0e1" stroke-width="1.4"/>
+              <rect x="236" y="36" width="46" height="34" rx="7" fill="rgba(77,208,225,.16)" stroke="#4dd0e1" stroke-width="1.4"/>
+              <rect x="290" y="36" width="46" height="34" rx="7" fill="rgba(77,208,225,.16)" stroke="#4dd0e1" stroke-width="1.4"/>
+            </g>
+            <text x="20" y="104" fill="#8fa0c9" font-size="11" font-family="sans-serif">ПЛАНИРОВЩИК ГИПЕРВИЗОРА</text>
+            <path d="M170 82 L170 112" stroke="#ffb74d" stroke-width="2"/>
+            <path d="M120 112 L330 112" stroke="#ffb74d" stroke-width="2"/>
+            <path d="M120 112 L120 132" stroke="#ffb74d" stroke-width="2"/>
+            <path d="M225 112 L225 132" stroke="#ffb74d" stroke-width="2"/>
+            <path d="M330 112 L330 132" stroke="#ffb74d" stroke-width="2"/>
+            <text x="20" y="152" fill="#8fa0c9" font-size="11" font-family="sans-serif">ФИЗИЧЕСКИЕ ЯДРА (4)</text>
+            <rect x="94" y="132" width="52" height="34" rx="7" fill="rgba(93,219,138,.16)" stroke="#5ddb8a" stroke-width="1.4"/>
+            <rect x="199" y="132" width="52" height="34" rx="7" fill="rgba(93,219,138,.16)" stroke="#5ddb8a" stroke-width="1.4"/>
+            <rect x="304" y="132" width="52" height="34" rx="7" fill="rgba(93,219,138,.16)" stroke="#5ddb8a" stroke-width="1.4"/>
+            <text x="200" y="190" text-anchor="middle" fill="#6d8ab5" font-size="9.5" font-family="sans-serif">6 vCPU на 4 ядра = переподписка 1.5×</text>
+          </svg>
+        </div>
+        <div class="card">
+          <h3>Виртуальные CPU</h3>
+          <p class="muted small">Каждый vCPU для гостя выглядит как отдельное ядро, но физически гипервизор планирует их на доступные ядра во временных слотах. Гость не знает, что «его» ядро сейчас делится с соседом.</p>
+          <p class="muted small" style="margin:0">Для смешанных нагрузок умеренная переподписка (2–4 vCPU на ядро) часто допустима — vCPU не всегда загружены на 100%. При одновременной высокой загрузке растут задержки планирования.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel" id="r2">
+      <div class="grid g2">
+        <div class="card">
+          <svg viewBox="0 0 400 200" style="width:100%;height:auto">
+            <text x="20" y="24" fill="#8fa0c9" font-size="11" font-family="sans-serif">ТРАНСЛЯЦИЯ АДРЕСОВ</text>
+            <rect x="20" y="42" width="100" height="40" rx="8" fill="rgba(77,208,225,.14)" stroke="#4dd0e1" stroke-width="1.4"/>
+            <text x="70" y="67" text-anchor="middle" fill="#9fe8f5" font-size="10" font-weight="700" font-family="sans-serif">GVA</text>
+            <rect x="150" y="42" width="100" height="40" rx="8" fill="rgba(255,183,77,.14)" stroke="#ffb74d" stroke-width="1.4"/>
+            <text x="200" y="67" text-anchor="middle" fill="#ffd89b" font-size="10" font-weight="700" font-family="sans-serif">GPA</text>
+            <rect x="280" y="42" width="100" height="40" rx="8" fill="rgba(93,219,138,.14)" stroke="#5ddb8a" stroke-width="1.4"/>
+            <text x="330" y="67" text-anchor="middle" fill="#a9f0c4" font-size="10" font-weight="700" font-family="sans-serif">HPA</text>
+            <path d="M122 62 L148 62" stroke="#8fa0c9" stroke-width="1.6"/>
+            <path d="M252 62 L278 62" stroke="#8fa0c9" stroke-width="1.6"/>
+            <text x="200" y="110" text-anchor="middle" fill="#b388ff" font-size="10" font-family="sans-serif">EPT / NPT — аппаратно</text>
+            <text x="20" y="150" fill="#8fa0c9" font-size="11" font-family="sans-serif">ПЕРЕПОДПИСКА ПАМЯТИ</text>
+            <rect x="20" y="160" width="170" height="26" rx="7" fill="rgba(93,219,138,.16)" stroke="#5ddb8a" stroke-width="1.2"/>
+            <text x="105" y="177" text-anchor="middle" fill="#a9f0c4" font-size="9" font-family="sans-serif">используемые страницы</text>
+            <rect x="196" y="160" width="184" height="26" rx="7" fill="rgba(255,107,107,.14)" stroke="#ff6b6b" stroke-width="1.2"/>
+            <text x="288" y="177" text-anchor="middle" fill="#ffb3b3" font-size="9" font-family="sans-serif">баллон / своп</text>
+          </svg>
+        </div>
+        <div class="card">
+          <h3>Виртуальная память</h3>
+          <p class="muted small">Гость получает непрерывное физическое адресное пространство, отображаемое через EPT/NPT на реальные страницы хоста. Плотность повышают <b style="color:var(--text)">баллонирование</b> (драйвер <code style="color:var(--accent)">virtio-balloon</code> возвращает хосту неиспользуемые страницы) и <b style="color:var(--text)">совместное использование страниц</b> (KSM в Linux, TPS в VMware).</p>
+          <p class="muted small" style="margin:0">Память переподписывать опаснее, чем CPU: при нехватке хост уходит в подкачку на диск, скорость которой на порядки ниже RAM.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel" id="r3">
+      <div class="grid g2">
+        <div class="card">
+          <svg viewBox="0 0 400 200" style="width:100%;height:auto">
+            <text x="20" y="24" fill="#8fa0c9" font-size="11" font-family="sans-serif">ДВА ПУТИ ВВОДА-ВЫВОДА</text>
+            <rect x="20" y="40" width="150" height="56" rx="9" fill="rgba(255,107,107,.1)" stroke="#ff6b6b" stroke-width="1.3"/>
+            <text x="95" y="62" text-anchor="middle" fill="#ffb3b3" font-size="9.5" font-weight="700" font-family="sans-serif">ЭМУЛЯЦИЯ</text>
+            <text x="95" y="80" text-anchor="middle" fill="#b06a6a" font-size="8.5" font-family="sans-serif">IDE · SATA · E1000</text>
+            <rect x="20" y="108" width="150" height="56" rx="9" fill="rgba(93,219,138,.12)" stroke="#5ddb8a" stroke-width="1.3"/>
+            <text x="95" y="130" text-anchor="middle" fill="#a9f0c4" font-size="9.5" font-weight="700" font-family="sans-serif">PARAVIRTUALIZATION</text>
+            <text x="95" y="148" text-anchor="middle" fill="#5a9c74" font-size="8.5" font-family="sans-serif">virtio-blk · virtio-scsi</text>
+            <rect x="215" y="40" width="165" height="124" rx="11" fill="rgba(77,208,225,.07)" stroke="#25325c" stroke-width="1.3"/>
+            <text x="297" y="62" text-anchor="middle" fill="#8fa0c9" font-size="9" font-family="sans-serif">ПРОПУСКНАЯ СПОСОБНОСТЬ</text>
+            <rect x="235" y="78" width="70" height="18" rx="5" fill="rgba(255,107,107,.5)"/>
+            <text x="310" y="92" fill="#ffb3b3" font-size="8.5" font-family="sans-serif">эмуляция</text>
+            <rect x="235" y="106" width="125" height="18" rx="5" fill="rgba(93,219,138,.6)"/>
+            <text x="235" y="140" fill="#a9f0c4" font-size="8.5" font-family="sans-serif">virtio ≈ ×2</text>
+          </svg>
+        </div>
+        <div class="card">
+          <h3>Виртуальный диск</h3>
+          <p class="muted small">Для гостя это может быть эмулируемый контроллер (IDE, SATA, SCSI) или паравиртуализированное устройство <code style="color:var(--accent)">virtio-blk</code> / <code style="color:var(--accent)">virtio-scsi</code>. Эмуляция совместима, но медленна; virtio обменивается через разделяемые кольцевые буферы.</p>
+          <p class="muted small" style="margin:0">На практике замена эмулируемого IDE на <code style="color:var(--accent)">virtio-blk</code> может удвоить последовательную запись, а <code style="color:var(--accent)">virtio-scsi</code> с multi-queue приближает пропускную способность к нативному NVMe.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel" id="r4">
+      <div class="grid g2">
+        <div class="card">
+          <svg viewBox="0 0 400 200" style="width:100%;height:auto">
+            <rect x="14" y="60" width="72" height="48" rx="9" fill="rgba(77,208,225,.14)" stroke="#4dd0e1" stroke-width="1.4"/>
+            <text x="50" y="82" text-anchor="middle" fill="#9fe8f5" font-size="9" font-weight="700" font-family="sans-serif">VM</text>
+            <text x="50" y="96" text-anchor="middle" fill="#5f9baa" font-size="8" font-family="sans-serif">virtio-net</text>
+            <rect x="116" y="60" width="80" height="48" rx="9" fill="rgba(179,136,255,.18)" stroke="#b388ff" stroke-width="1.4"/>
+            <text x="156" y="82" text-anchor="middle" fill="#dcc9ff" font-size="9" font-weight="700" font-family="sans-serif">vSwitch</text>
+            <text x="156" y="96" text-anchor="middle" fill="#8f7ac0" font-size="8" font-family="sans-serif">multi-queue</text>
+            <rect x="226" y="60" width="72" height="48" rx="9" fill="rgba(255,183,77,.14)" stroke="#ffb74d" stroke-width="1.4"/>
+            <text x="262" y="82" text-anchor="middle" fill="#ffd89b" font-size="9" font-weight="700" font-family="sans-serif">pNIC</text>
+            <text x="262" y="96" text-anchor="middle" fill="#a8804a" font-size="8" font-family="sans-serif">SR-IOV</text>
+            <rect x="328" y="60" width="60" height="48" rx="9" fill="rgba(93,219,138,.12)" stroke="#5ddb8a" stroke-width="1.4"/>
+            <text x="358" y="88" text-anchor="middle" fill="#a9f0c4" font-size="9" font-weight="700" font-family="sans-serif">LAN</text>
+            <path d="M88 84 L114 84" stroke="#8fa0c9" stroke-width="1.6"/>
+            <path d="M198 84 L224 84" stroke="#8fa0c9" stroke-width="1.6"/>
+            <path d="M300 84 L326 84" stroke="#8fa0c9" stroke-width="1.6"/>
+            <text x="200" y="150" text-anchor="middle" fill="#6d8ab5" font-size="9" font-family="sans-serif">один поток vs несколько потоков — разная картина</text>
+            <text x="200" y="170" text-anchor="middle" fill="#6d8ab5" font-size="9" font-family="sans-serif">направление host→VM часто проседает сильнее</text>
+          </svg>
+        </div>
+        <div class="card">
+          <h3>Виртуальная сеть</h3>
+          <p class="muted small">Гипервизор предоставляет гостю виртуальный адаптер и коммутатор. Как и с диском, возможна полная эмуляция (E1000) или паравиртуализация (<code style="color:var(--accent)">virtio-net</code>), которая с multi-queue существенно снижает нагрузку на хост.</p>
+          <p class="muted small" style="margin:0">Сетевая производительность чувствительна к конфигурации: направление host → VM при насыщении несколькими потоками может «проседать» сильнее из-за обработки прерываний и планирования vCPU.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 4. OVERCOMMIT ================= -->
+<section id="overcommit">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="kicker">04 · Плотность</div>
+      <h2>Overcommit — переподписка ресурсов</h2>
+      <p class="lead">Сознательное выделение ВМ большего объёма ресурсов, чем физически доступно. Подвиньте ползунок и посмотрите, что происходит с очередью vCPU.</p>
+    </div>
+
+    <div class="card reveal">
+      <div class="oc-panel">
+        <div>
+          <div class="slider-wrap">
+            <div style="display:flex;justify-content:space-between;margin-bottom:8px">
+              <span class="small muted">Выделено vCPU</span>
+              <b id="oc-value" style="color:var(--accent);font-size:1.2rem;font-variant-numeric:tabular-nums">8</b>
+            </div>
+            <input type="range" id="oc-slider" min="4" max="32" value="8" step="1" aria-label="Количество vCPU">
+            <div style="display:flex;justify-content:space-between;font-size:.72rem;color:var(--muted);margin-top:6px">
+              <span>4</span><span>8 ядер</span><span>32</span>
+            </div>
+          </div>
+          <div class="core-lanes" id="core-lanes"></div>
+          <div style="display:flex;gap:16px;font-size:.76rem;color:var(--muted);margin-top:14px;flex-wrap:wrap">
+            <span><i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--green);margin-right:5px"></i>выполняется</span>
+            <span><i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--accent2);margin-right:5px"></i>в очереди</span>
+            <span><i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--red);margin-right:5px"></i>глубокая очередь</span>
+          </div>
+        </div>
+        <div>
+          <div class="stat-row"><span class="muted">Физических ядер</span><b>8</b></div>
+          <div class="stat-row"><span class="muted">Выделено vCPU</span><b id="oc-alloc">8</b></div>
+          <div class="stat-row"><span class="muted">Коэффициент</span><b id="oc-ratio">1.0×</b></div>
+          <div class="stat-row"><span class="muted">vCPU в очереди</span><b id="oc-queue">0</b></div>
+          <div class="stat-row"><span class="muted">Оценка задержки</span><b id="oc-lat">+0%</b></div>
+          <div style="margin-top:16px;text-align:center">
+            <span class="status-pill p-ok" id="oc-status">нет переподписки</span>
+          </div>
+          <p class="muted" style="font-size:.78rem;margin-top:16px;margin-bottom:0">
+            Модель иллюстративная: показывает рост очереди и оценочной задержки планирования, а не реальные замеры.
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <div class="card reveal" style="margin-top:20px;border-left:3px solid var(--accent2)">
+      <p class="muted small" style="margin:0"><b style="color:var(--text)">Главное:</b> для CPU переподписка проявляется в росте времени ожидания vCPU в очереди планировщика. Для памяти последствия тяжелее — когда рабочая память гостей превышает физическую, хост уходит в подкачку, и задержки растут на порядки. Поэтому overcommit памяти настраивают консервативнее и обязательно мониторят ballooning, swap-in/out и memory pressure.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 5. COMPARE ================= -->
+<section id="compare">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="kicker">05 · Концепция</div>
+      <h2>Виртуальная машина и контейнер</h2>
+      <p class="lead">Принципиальная разница — в том, <b style="color:var(--text)">что именно виртуализуется</b>: аппаратура или операционная система.</p>
+    </div>
+
+    <div class="grid g2">
+      <div class="card reveal">
+        <div class="badge" style="display:inline-block;font-size:.72rem;font-weight:800;letter-spacing:.08em;padding:4px 10px;border-radius:8px;margin-bottom:12px;background:rgba(77,208,225,.16);color:var(--accent)">ВИРТУАЛЬНАЯ МАШИНА</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px">
+          <div class="layer l-app" style="margin:0">Приложение A</div>
+          <div class="layer l-app" style="margin:0">Приложение B</div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px">
+          <div class="layer l-guest" style="margin:0">Гостевая ОС A<br><span style="font-size:.7rem;opacity:.75">своё ядро</span></div>
+          <div class="layer l-guest" style="margin:0">Гостевая ОС B<br><span style="font-size:.7rem;opacity:.75">своё ядро</span></div>
+        </div>
+        <div class="layer l-hyper">Гипервизор</div>
+        <div class="layer l-hw">Аппаратное обеспечение</div>
+        <div class="layer-note">Виртуализуется <b style="color:var(--text)">аппаратное обеспечение</b>. Сильная изоляция на уровне колец привилегий, EPT/NPT, IOMMU.</div>
+      </div>
+
+      <div class="card reveal">
+        <div class="badge" style="display:inline-block;font-size:.72rem;font-weight:800;letter-spacing:.08em;padding:4px 10px;border-radius:8px;margin-bottom:12px;background:rgba(93,219,138,.16);color:var(--green)">КОНТЕЙНЕР</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px">
+          <div class="layer l-app" style="margin:0">Приложение A<br><span style="font-size:.7rem;opacity:.75">+ libs</span></div>
+          <div class="layer l-app" style="margin:0">Приложение B<br><span style="font-size:.7rem;opacity:.75">+ libs</span></div>
+        </div>
+        <div class="layer l-host">Container engine · namespaces · cgroups</div>
+        <div class="layer l-guest" style="background:linear-gradient(120deg,rgba(77,208,225,.28),rgba(77,208,225,.12))">ОБЩЕЕ ЯДРО ХОСТ-ОС</div>
+        <div class="layer l-hw">Аппаратное обеспечение</div>
+        <div class="layer-note">Виртуализуется <b style="color:var(--text)">операционная система</b>. Легче и быстрее, но граница безопасности слабее.</div>
+      </div>
+    </div>
+
+    <div class="card reveal" style="margin-top:20px;overflow-x:auto">
+      <table class="compare">
+        <thead>
+          <tr><th>Критерий</th><th>Виртуальная машина</th><th>Контейнер</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Что виртуализуется</td><td>Аппаратное обеспечение</td><td>Операционная система</td></tr>
+          <tr><td>Ядро</td><td>Собственное у каждой ВМ</td><td>Общее с хост-ОС</td></tr>
+          <tr><td>Изоляция</td><td>Аппаратная — сильная</td><td>Средствами ядра — слабее</td></tr>
+          <tr><td>Накладные расходы</td><td>Выше (VM exits, планирование)</td><td>Минимальные</td></tr>
+          <tr><td>Время запуска</td><td>Секунды — десятки секунд</td><td>Доли секунды</td></tr>
+          <tr><td>Совместимость ОС</td><td>Любая поддерживаемая гипервизором</td><td>Только ядро хоста</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="card reveal" style="margin-top:20px;border-left:3px solid var(--purple)">
+      <p class="muted small" style="margin:0"><b style="color:var(--text)">Образно:</b> ВМ — это «компьютер в компьютере». Контейнер — это «изолированный процесс с собственной файловой системой и сетевым пространством, но на общем ядре».</p>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 6. PRACTICE ================= -->
+<section id="practice">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="kicker">06 · Практика</div>
+      <h2>Проверка, эксперимент, ограничения</h2>
+      <p class="lead">Три шага: убедиться, что виртуализация доступна, сравнить хост и ВМ, и честно объяснить, почему цифры расходятся.</p>
+    </div>
+
+    <!-- 6.1 check -->
+    <h3 class="reveal" style="margin-bottom:14px;color:var(--accent)">6.1 · Проверка поддержки виртуализации</h3>
+    <div class="tabs reveal">
+      <button class="tab active" data-tab="os1">Windows</button>
+      <button class="tab" data-tab="os2">Linux</button>
+    </div>
+
+    <div class="panel active" id="os1">
+      <div class="card">
+        <p class="muted small">Самая информативная встроенная команда — <code style="color:var(--accent)">systeminfo</code>. В конце вывода есть раздел «Требования Hyper-V».</p>
+        <div class="code-box">
+          <button class="copy-btn" data-copy="systeminfo">Копировать</button>
+          systeminfo
+        </div>
+        <p class="muted small">Ищите строку <b style="color:var(--text)">«Virtualization Enabled In Firmware»</b>. Значение <b style="color:var(--green)">Yes</b> — аппаратная виртуализация включена в прошивке. Значение <b style="color:var(--red)">No</b> — нужно активировать Intel VT-x или AMD-V в BIOS/UEFI.</p>
+        <p class="muted small" style="margin:0">Альтернативы: Диспетчер задач → «Производительность» → «ЦП» (поле «Виртуализация») или утилита CPU-Z с флагами VMX/SVM.</p>
+      </div>
+    </div>
+
+    <div class="panel" id="os2">
+      <div class="card">
+        <p class="muted small">Проверка по флагам CPU: для Intel — <code style="color:var(--accent)">vmx</code>, для AMD — <code style="color:var(--accent)">svm</code>.</p>
+        <div class="code-box">
+          <button class="copy-btn" data-copy="grep -Eoc '(vmx|svm)' /proc/cpuinfo">Копировать</button>
+          grep -Eoc '(vmx|svm)' /proc/cpuinfo
+        </div>
+        <p class="muted small">Число больше нуля — процессор поддерживает виртуализацию. Более наглядный вывод:</p>
+        <div class="code-box">
+          <button class="copy-btn" data-copy="lscpu | grep -i virtualization">Копировать</button>
+          lscpu | grep -i virtualization
+        </div>
+        <p class="muted small">Проверка, загружен ли модуль ядра KVM:</p>
+        <div class="code-box">
+          <button class="copy-btn" data-copy="lsmod | grep kvm">Копировать</button>
+          lsmod | grep kvm
+        </div>
+        <div class="card" style="background:rgba(255,183,77,.07);border-color:rgba(255,183,77,.3);padding:14px 16px;margin-top:8px">
+          <p class="small" style="margin:0;color:#ffd89b"><b>Важно различать:</b> флаг в <code>cpuinfo</code> означает, что процессор <i>способен</i> на виртуализацию, но она может быть отключена в BIOS. Наличие модуля <code>kvm_intel</code> / <code>kvm_amd</code> в <code>lsmod</code> говорит о том, что ядро уже готово использовать аппаратную виртуализацию.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- 6.2 benchmark -->
+    <h3 class="reveal" style="margin:44px 0 14px;color:var(--accent)">6.2 · Сравнительный эксперимент host / VM</h3>
+    <div class="card reveal">
+      <p class="muted small">Сравнение одного и того же бенчмарка на «голом металле» и внутри ВМ. Переключите эксперимент — обратите внимание, насколько разный «overhead виртуализации» получается в разных методиках.</p>
+
+      <div class="tabs" style="margin-top:18px">
+        <button class="tab active" data-tab="ex1">Эксперимент A · Geekbench 6</button>
+        <button class="tab" data-tab="ex2">Эксперимент B · смешанная нагрузка</button>
+      </div>
+
+      <div class="panel active" id="ex1">
+        <div class="chart" data-chart="ex1">
+          <div class="bar-row">
+            <span class="bar-label">Хост · голый металл</span>
+            <div class="bar-track"><div class="bar-fill b-host" style="--w:100%"></div></div>
+            <span class="bar-val">8057</span>
+          </div>
+          <div class="bar-row">
+            <span class="bar-label">1 ВМ · 12 ядер, 24 ГБ</span>
+            <div class="bar-track"><div class="bar-fill b-vm" style="--w:59%"></div></div>
+            <span class="bar-val">4757</span>
+          </div>
+          <div class="bar-row">
+            <span class="bar-label">8 ВМ параллельно</span>
+            <div class="bar-track"><div class="bar-fill b-ct" style="--w:88.7%"></div></div>
+            <span class="bar-val">7149</span>
+          </div>
+        </div>
+        <div class="legend">
+          <span><i style="background:#4dd0e1"></i>хост</span>
+          <span><i style="background:#b388ff"></i>одна ВМ</span>
+          <span><i style="background:#5ddb8a"></i>суммарно 8 ВМ</span>
+        </div>
+        <p class="muted small" style="margin-top:16px;margin-bottom:0">Накладные расходы одиночной ВМ — <b style="color:var(--red)">≈41%</b>. При запуске восьми ВМ параллельно суммарный результат — <b style="color:var(--green)">≈89%</b> от «голого металла»: плотность частично «лечит» накладные расходы за счёт лучшей утилизации ядер.</p>
+      </div>
+
+      <div class="panel" id="ex2">
+        <div class="chart" data-chart="ex2">
+          <div class="bar-row">
+            <span class="bar-label">Хост · голый металл</span>
+            <div class="bar-track"><div class="bar-fill b-host" style="--w:100%"></div></div>
+            <span class="bar-val">100%</span>
+          </div>
+          <div class="bar-row">
+            <span class="bar-label">Контейнер</span>
+            <div class="bar-track"><div class="bar-fill b-ct" style="--w:98.3%"></div></div>
+            <span class="bar-val">−1.7%</span>
+          </div>
+          <div class="bar-row">
+            <span class="bar-label">Виртуальная машина</span>
+            <div class="bar-track"><div class="bar-fill b-vm" style="--w:96.4%"></div></div>
+            <span class="bar-val">−3.6%</span>
+          </div>
+        </div>
+        <div class="legend">
+          <span><i style="background:#4dd0e1"></i>хост</span>
+          <span><i style="background:#5ddb8a"></i>контейнер</span>
+          <span><i style="background:#b388ff"></i>ВМ</span>
+        </div>
+        <p class="muted small" style="margin-top:16px;margin-bottom:0">В этом исследовании среднее падение производительности относительно хоста составило <b style="color:var(--green)">1,7% для контейнеров</b> и <b style="color:var(--purple)">3,6% для ВМ</b> — на порядок меньше, чем в эксперименте A. Причина — в конфигурации: CPU pinning, NUMA, тип устройств.</p>
+      </div>
+    </div>
+
+    <div class="card reveal" style="margin-top:20px;border-left:3px solid var(--red)">
+      <p class="muted small" style="margin:0"><b style="color:var(--text)">Известный парадокс:</b> в отдельных тестах кэша KVM <b style="color:var(--red)">опережал</b> хост более чем на 300% — потому что хост-процессы мигрировали между ядрами, а vCPU были жёстко закреплены. Это не «виртуализация быстрее железа», а артефакт методики: сравнивались разные условия.</p>
+    </div>
+
+    <!-- 6.3 limitations -->
+    <h3 class="reveal" style="margin:44px 0 14px;color:var(--accent)">6.3 · Объяснение различий и ограничений измерения</h3>
+    <div class="reveal">
+      <div class="acc">
+        <div class="acc-head"><span><span class="num">1</span> VM exits и VM entries</span><span class="arw">▾</span></div>
+        <div class="acc-body"><div class="acc-body-inner">Любое привилегированное действие гостя — доступ к портам ввода-вывода, изменение управляющих регистров, обработка прерываний — вызывает переход в гипервизор. Для CPU-интенсивных задач с малым числом таких операций накладные расходы невелики; для I/O-интенсивных и системных вызовов они могут быть значительными.</div></div>
+      </div>
+      <div class="acc">
+        <div class="acc-head"><span><span class="num">2</span> Планирование vCPU</span><span class="arw">▾</span></div>
+        <div class="acc-body"><div class="acc-body-inner">Без CPU pinning планировщик хоста может мигрировать vCPU между ядрами и NUMA-узлами — это увеличивает кэш-промахи и вносит дисперсию. Жёсткое закрепление, наоборот, может создать искусственное преимущество ВМ в одних тестах и лишить гибкости в других.</div></div>
+      </div>
+      <div class="acc">
+        <div class="acc-head"><span><span class="num">3</span> Состояние хоста</span><span class="arw">▾</span></div>
+        <div class="acc-body"><div class="acc-body-inner">Фоновые процессы, прерывания, работа других ВМ и контейнеров — всё это влияет на доступные ресурсы. «Чистый» хост и хост под нагрузкой дадут разные результаты для одной и той же ВМ.</div></div>
+      </div>
+      <div class="acc">
+        <div class="acc-head"><span><span class="num">4</span> Тип устройств</span><span class="arw">▾</span></div>
+        <div class="acc-body"><div class="acc-body-inner">Эмулируемые устройства (IDE, E1000) и паравиртуализированные (virtio-*) имеют принципиально разную производительность. Сравнение ВМ с эмулируемым диском и хоста с NVMe некорректно, если не оговорено, что именно измеряется.</div></div>
+      </div>
+      <div class="acc">
+        <div class="acc-head"><span><span class="num">5</span> Метрика бенчмарка</span><span class="arw">▾</span></div>
+        <div class="acc-body"><div class="acc-body-inner">Geekbench 6 чувствителен к частоте, турбо-режиму и состоянию кэшей; дисковые тесты — к глубине очереди и размеру блока; сетевые — к числу потоков и размеру кадра. Один и тот же «overhead виртуализации» может составлять 3% для одного профиля нагрузки и 40% для другого.</div></div>
+      </div>
+      <div class="acc">
+        <div class="acc-head"><span><span class="num">6</span> Контейнеры как «точка отсчёта»</span><span class="arw">▾</span></div>
+        <div class="acc-body"><div class="acc-body-inner">Контейнер не создаёт второго ядра и не проходит через гипервизор для системных вызовов, поэтому его накладные расходы обычно ниже, чем у ВМ. Но это не означает, что контейнер «лучше»: он даёт меньшую изоляцию и требует совместимости ядра, что для многих сценариев неприемлемо.</div></div>
+      </div>
+    </div>
+
+    <div class="card reveal" style="margin-top:20px;border-left:3px solid var(--green)">
+      <p class="muted small" style="margin:0"><b style="color:var(--text)">Корректное измерение требует явной фиксации конфигурации:</b> тип гипервизора, версия ядра, выделение vCPU и RAM, политика CPU pinning, тип дискового и сетевого контроллера, отсутствие фоновой нагрузки и многократное повторение замеров для оценки дисперсии. Без этого сравнение host/VM превращается в сравнение конфигураций, а не архитектур.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ================= CONCLUSION ================= -->
+<section id="conclusion" style="padding-top:20px">
+  <div class="wrap">
+    <div class="card reveal" style="background:linear-gradient(140deg,rgba(77,208,225,.12),rgba(179,136,255,.12));border-color:rgba(77,208,225,.35)">
+      <div class="kicker">Заключение</div>
+      <h2 style="font-size:clamp(1.4rem,2.6vw,1.9rem)">Кратко</h2>
+      <p class="muted" style="margin-bottom:12px">Аппаратная виртуализация — результат совместной эволюции процессорной архитектуры и системного ПО. Расширения VT-x/AMD-V, EPT/NPT и IOMMU позволили гипервизорам типа 1 достичь производительности, близкой к нативной, и сделали возможным построение плотных, но изолированных сред.</p>
+      <p class="muted" style="margin-bottom:12px">Виртуальные CPU, память, диски и сеть не являются «бесплатной абстракцией»: за каждым стоит конкретный механизм — планирование временных слотов, вложенные таблицы страниц, паравиртуализированные кольцевые буферы — и каждый вносит свой вклад в накладные расходы.</p>
+      <p class="muted" style="margin:0">Overcommit повышает эффективность использования ресурсов, но требует понимания границ безопасности, особенно для памяти. Различие ВМ и контейнера — это различие между виртуализацией аппаратуры и виртуализацией ОС; оно определяет не только производительность, но и модель изоляции, совместимость и класс решаемых задач.</p>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    Интерактивный конспект по дисциплине «Архитектура аппаратных средств» · Аппаратная виртуализация
+  </div>
+</footer>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ---------- scroll progress ---------- */
+  var prog = document.getElementById('progress');
+  function onScroll(){
+    var h = document.documentElement;
+    var scrolled = h.scrollTop / (h.scrollHeight - h.clientHeight);
+    prog.style.width = (scrolled * 100) + '%';
+  }
+  window.addEventListener('scroll', onScroll, {passive:true});
+  onScroll();
+
+  /* ---------- reveal on scroll ---------- */
+  var revealEls = document.querySelectorAll('.reveal');
+  var revealObs = new IntersectionObserver(function(entries){
+    entries.forEach(function(e){
+      if(e.isIntersecting){
+        e.target.classList.add('visible');
+        revealObs.unobserve(e.target);
+      }
+    });
+  }, {threshold: 0.12, rootMargin: '0px 0px -40px 0px'});
+  revealEls.forEach(function(el){ revealObs.observe(el); });
+
+  /* ---------- tabs (generic, scoped by parent section) ---------- */
+  document.querySelectorAll('.tab').forEach(function(tab){
+    tab.addEventListener('click', function(){
+      var targetId = tab.getAttribute('data-tab');
+      var group = tab.parentElement;
+      group.querySelectorAll('.tab').forEach(function(t){ t.classList.remove('active'); });
+      tab.classList.add('active');
+
+      // find sibling panels: look for all .panel that are siblings after the tab group within section
+      var section = group.closest('section') || group.parentElement;
+      // collect panels that belong to this tab-set by checking ids that start with same prefix
+      var prefix = targetId.replace(/\d+$/, '');
+      section.querySelectorAll('.panel').forEach(function(p){
+        if(p.id && p.id.indexOf(prefix) === 0){
+          p.classList.remove('active');
+        }
+      });
+      var target = document.getElementById(targetId);
+      if(target){ target.classList.add('active'); }
+
+      // re-trigger chart animation if this panel contains a chart
+      if(target && target.querySelector('.chart')){
+        target.querySelector('.chart').classList.remove('in');
+        void target.offsetWidth;
+        target.querySelector('.chart').classList.add('in');
+      }
+    });
+  });
+
+  /* ---------- apparatus card highlight ---------- */
+  document.querySelectorAll('.app-card').forEach(function(card){
+    card.addEventListener('click', function(){
+      var wasHl = card.classList.contains('hl');
+      document.querySelectorAll('.app-card').forEach(function(c){ c.classList.remove('hl'); });
+      if(!wasHl){ card.classList.add('hl'); }
+    });
+  });
+
+  /* ---------- copy buttons ---------- */
+  document.querySelectorAll('.copy-btn').forEach(function(btn){
+    btn.addEventListener('click', function(){
+      var text = btn.getAttribute('data-copy') || '';
+      var done = function(){
+        var old = btn.textContent;
+        btn.textContent = 'Скопировано!';
+        btn.classList.add('done');
+        setTimeout(function(){
+          btn.textContent = old;
+          btn.classList.remove('done');
+        }, 1600);
+      };
+      if(navigator.clipboard && navigator.clipboard.writeText){
+        navigator.clipboard.writeText(text).then(done).catch(function(){ fallback(text, done); });
+      } else {
+        fallback(text, done);
+      }
+    });
+  });
+  function fallback(text, done){
+    try{
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      done();
+    }catch(e){ /* silent */ }
+  }
+
+  /* ---------- accordion ---------- */
+  document.querySelectorAll('.acc').forEach(function(acc){
+    var head = acc.querySelector('.acc-head');
+    var body = acc.querySelector('.acc-body');
+    head.addEventListener('click', function(){
+      var isOpen = acc.classList.contains('open');
+      // close others
+      document.querySelectorAll('.acc.open').forEach(function(o){
+        o.classList.remove('open');
+        o.querySelector('.acc-body').style.maxHeight = null;
+      });
+      if(!isOpen){
+        acc.classList.add('open');
+        body.style.maxHeight = body.scrollHeight + 'px';
+      }
+    });
+  });
+
+  /* ---------- benchmark charts animate on view ---------- */
+  var chartObs = new IntersectionObserver(function(entries){
+    entries.forEach(function(e){
+      if(e.isIntersecting){
+        e.target.classList.add('in');
+        chartObs.unobserve(e.target);
+      }
+    });
+  }, {threshold: 0.35});
+  document.querySelectorAll('.chart').forEach(function(c){ chartObs.observe(c); });
+
+  /* ---------- overcommit simulator ---------- */
+  var CORES = 8;
+  var slider = document.getElementById('oc-slider');
+  var lanesEl = document.getElementById('core-lanes');
+  var valEl = document.getElementById('oc-value');
+  var allocEl = document.getElementById('oc-alloc');
+  var ratioEl = document.getElementById('oc-ratio');
+  var queueEl = document.getElementById('oc-queue');
+  var latEl = document.getElementById('oc-lat');
+  var statusEl = document.getElementById('oc-status');
+
+  function renderOvercommit(){
+    var n = parseInt(slider.value, 10);
+    valEl.textContent = n;
+    allocEl.textContent = n;
+
+    // slider fill
+    var pct = ((n - 4) / (32 - 4)) * 100;
+    slider.style.setProperty('--fill', pct + '%');
+
+    var ratio = n / CORES;
+    ratioEl.textContent = ratio.toFixed(1).replace('.', ',') + '×';
+
+    // build lanes
+    lanesEl.innerHTML = '';
+    var perLane = Math.ceil(n / CORES);
+    var placed = 0;
+    for(var c = 0; c < CORES; c++){
+      var lane = document.createElement('div');
+      lane.className = 'lane';
+      var count = 0;
+      while(placed < n && count < perLane && placed % CORES === c){
+        placed++;
+        count++;
+      }
+      // simpler fill: distribute round-robin
+      lane.innerHTML = '';
+      for(var k = 0; k < perLane; k++){
+        var idx = k * CORES + c;
+        if(idx >= n) break;
+        var chip = document.createElement('div');
+        chip.className = 'vcpu';
+        if(k === 1) chip.classList.add('wait');
+        if(k >= 2) chip.classList.add('heavy');
+        lane.appendChild(chip);
+      }
+      var lbl = document.createElement('div');
+      lbl.className = 'lane-label';
+      lbl.textContent = 'ядро ' + (c + 1);
+      lane.appendChild(lbl);
+      lanesEl.appendChild(lane);
+    }
+
+    // queue = number of vcpu beyond first per core
+    var queue = Math.max(0, n - CORES);
+    queueEl.textContent = queue;
+
+    // illustrative latency model: each extra vcpu per core adds ~35% wait
+    var extraPerCore = Math.max(0, ratio - 1);
+    var latency = Math.round(extraPerCore * 35);
+    latEl.textContent = '+' + latency + '%';
+
+    statusEl.className = 'status-pill';
+    if(ratio <= 1){
+      statusEl.classList.add('p-ok');
+      statusEl.textContent = 'нет переподписки';
+    } else if(ratio <= 2){
+      statusEl.classList.add('p-ok');
+      statusEl.textContent = 'умеренная переподписка';
+    } else if(ratio <= 3){
+      statusEl.classList.add('p-mid');
+      statusEl.textContent = 'высокая переподписка';
+    } else {
+      statusEl.classList.add('p-bad');
+      statusEl.textContent = 'агрессивная переподписка';
+    }
+  }
+  slider.addEventListener('input', renderOvercommit);
+  renderOvercommit();
+
+})();
+</script>
+</body>
+</html>
