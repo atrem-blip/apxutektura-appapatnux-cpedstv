@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "author": "Anonymous maker",
+  "editor": "wokwi",
+  "parts": [
+    { "type": "wokwi-arduino-uno", "id": "uno", "top": 0.6, "left": -0.6, "attrs": {} },
+    { "type": "wokwi-led", "id": "led1", "top": -80.4, "left": -73, "attrs": { "color": "red" } },
+    {
+      "type": "wokwi-resistor",
+      "id": "r1",
+      "top": 215.15,
+      "left": -57.6,
+      "attrs": { "value": "1000" }
+    },
+    { "type": "wokwi-potentiometer", "id": "pot1", "top": -135.7, "left": 307, "attrs": {} },
+    {
+      "type": "wokwi-buzzer",
+      "id": "bz1",
+      "top": -199.2,
+      "left": 174.6,
+      "attrs": { "volume": "0.1" }
+    }
+  ],
+  "connections": [
+    [ "led1:C", "r1:1", "green", [ "v48", "h10" ] ],
+    [ "r1:2", "uno:GND.2", "green", [ "h168.3" ] ],
+    [ "bz1:2", "uno:8", "red", [ "v0" ] ],
+    [ "bz1:1", "uno:GND.1", "black", [ "h-86.4", "v124.2" ] ],
+    [ "pot1:GND", "uno:GND.3", "black", [ "v288", "h-153.6" ] ],
+    [ "pot1:SIG", "uno:A0", "green", [ "v307.2", "h-144.4" ] ],
+    [ "pot1:VCC", "uno:5V", "red", [ "v230.4", "h-202.4" ] ],
+    [ "led1:A", "uno:9", "green", [ "h210.4" ] ]
+  ],
+  "dependencies": {}
+}
